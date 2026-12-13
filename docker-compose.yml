@@ -45,7 +45,7 @@ services:
       - backend-network
 
   n8n:
-    image: n8nio/n8n:2.44.4
+    image: n8nio/n8n:2.46.6
     restart: unless-stopped
     depends_on:
       postgres:
@@ -57,7 +57,12 @@ services:
       DB_POSTGRESDB_USER: ${POSTGRES_USER}
       DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
-      WEBHOOK_URL: ${WEBHOOK_URL}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL}
+      N8N_DEFAULT_BINARY_DATA_MODE: filesystem
+      N8N_RUNNERS_MODE: external
+      N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 0.0.0.0
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
+      N8N_RUNNERS_TASK_TIMEOUT: 300
       N8N_EMAIL_MODE: ${N8N_EMAIL_MODE}
       N8N_SMTP_HOST: ${N8N_SMTP_HOST}
       N8N_SMTP_PORT: ${N8N_SMTP_PORT}
@@ -89,6 +94,32 @@ services:
         max-file: "3"
     networks:
       - proxy-network
+      - backend-network
+
+  task-runners:
+    image: n8nio/runners:2.46.6
+    restart: unless-stopped
+    depends_on:
+      n8n:
+        condition: service_healthy
+    environment:
+      N8N_RUNNERS_TASK_BROKER_URI: http://n8n:5679
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
+      N8N_RUNNERS_TASK_TIMEOUT: 300
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
       - backend-network
 
   baserow:

@@ -145,16 +145,16 @@ docker compose restart caddy
 
 **Symptom:** Webhook triggers don't fire, or external services can't reach n8n webhooks.
 
-**Check 1: WEBHOOK_URL is set correctly**
+**Check 1: N8N_WEBHOOK_URL is set correctly**
 
 ```bash
-grep WEBHOOK_URL .env
+grep N8N_WEBHOOK_URL .env
 ```
 
 It must be your full public HTTPS URL:
 
 ```
-WEBHOOK_URL=https://n8n.yourdomain.com
+N8N_WEBHOOK_URL=https://n8n.yourdomain.com
 ```
 
 Not `http://`, not `localhost`. After changing, restart n8n:
@@ -177,7 +177,7 @@ A 502 means Caddy can't reach n8n. Check n8n is running: `docker compose ps n8n`
 
 **Check 3: Dev mode webhooks**
 
-In dev mode (`docker-compose.dev.yml`), `WEBHOOK_URL` is set to `http://localhost:5678`. External services cannot reach `localhost` — use production mode (with Caddy) for external webhook testing.
+In dev mode (`docker-compose.dev.yml`), `N8N_WEBHOOK_URL` is set to `http://localhost:5678`. External services cannot reach `localhost` — use production mode (with Caddy) for external webhook testing.
 
 ---
 

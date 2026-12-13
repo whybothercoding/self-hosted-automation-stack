@@ -69,6 +69,7 @@ echo "Generated n8n encryption key: $N8N_ENCRYPTION_KEY"
 echo "IMPORTANT: Save this key somewhere safe. Losing it means losing encrypted credentials."
 echo ""
 
+N8N_RUNNERS_AUTH_TOKEN=$(openssl rand -hex 32)
 BASEROW_SECRET_KEY=$(openssl rand -hex 32)
 
 # --- Write values into .env (cross-platform sed) ---
@@ -86,8 +87,9 @@ sed_inplace "s|^BASEROW_SUBDOMAIN=.*|BASEROW_SUBDOMAIN=${BASEROW_SUBDOMAIN}|" "$
 sed_inplace "s|^LETSENCRYPT_EMAIL=.*|LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}|" "$PROJECT_DIR/.env"
 sed_inplace "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${POSTGRES_PASSWORD}|" "$PROJECT_DIR/.env"
 sed_inplace "s|^N8N_ENCRYPTION_KEY=.*|N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}|" "$PROJECT_DIR/.env"
+sed_inplace "s|^N8N_RUNNERS_AUTH_TOKEN=.*|N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN}|" "$PROJECT_DIR/.env"
 sed_inplace "s|^BASEROW_SECRET_KEY=.*|BASEROW_SECRET_KEY=${BASEROW_SECRET_KEY}|" "$PROJECT_DIR/.env"
-sed_inplace "s|^WEBHOOK_URL=.*|WEBHOOK_URL=https://${N8N_SUBDOMAIN}.${DOMAIN}|" "$PROJECT_DIR/.env"
+sed_inplace "s|^N8N_WEBHOOK_URL=.*|N8N_WEBHOOK_URL=https://${N8N_SUBDOMAIN}.${DOMAIN}|" "$PROJECT_DIR/.env"
 
 echo "Configuration written to .env"
 echo ""
