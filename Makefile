@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help up down restart dev logs backup update setup test restore backup-test security-scan
+.PHONY: help up down restart dev logs backup update setup test restore backup-test security-scan maintenance
 
 help:
 	@echo "Self-Hosted Automation Stack"
@@ -18,7 +18,8 @@ help:
 	@echo "  test           Boot the dev stack and verify health endpoints respond"
 	@echo "  restore        Restore from a backup: make restore TIMESTAMP=20260823_140000"
 	@echo "  backup-test    Full backup -> destroy -> restore -> verify drill (needs a running stack)"
-	@echo "  security-scan  Scan the four pinned images with the Trivy CLI (must be installed locally)"
+	@echo "  security-scan  Scan the pinned images with the Trivy CLI (must be installed locally)"
+	@echo "  maintenance    Prune dangling Docker images/build cache and print health summary"
 
 setup:
 	bash scripts/setup.sh
@@ -61,3 +62,6 @@ security-scan:
 		echo "--- $$img ---"; \
 		trivy image --severity CRITICAL,HIGH --ignore-unfixed "$$img"; \
 	done
+
+maintenance:
+	bash scripts/maintenance.sh
