@@ -22,22 +22,26 @@ graph TB
 
     subgraph backend["backend-network"]
         n8n --> Postgres[("PostgreSQL")]
+        n8n <-->|":5679"| TaskRunners["Task Runners<br/>(n8nio/runners)"]
+        n8n -.->|"optional"| Redis[("Redis<br/>(redis profile)")]
         Baserow --> Postgres
     end
 ```
 
-Caddy terminates TLS and proxies to n8n and Baserow over `proxy-network`. Neither Caddy nor the internet can reach PostgreSQL directly — it is only reachable from n8n and Baserow via `backend-network`. See [ADR-0003](docs/adr/0003-two-network-topology.md) for the reasoning.
+Caddy terminates TLS and proxies to n8n and Baserow over `proxy-network`. Neither Caddy nor the internet can reach PostgreSQL, Task Runners, or Redis directly — they are only reachable on `backend-network`. See [ADR-0003](docs/adr/0003-two-network-topology.md) for the reasoning.
 
 ## Services
 
-| Service    | Image                            | Purpose                            | Default URL                      |
-|------------|-----------------------------------|-------------------------------------|-----------------------------------|
-| n8n        | `n8nio/n8n:2.44.4`                | Workflow automation                 | `https://n8n.yourdomain.com`     |
-| Baserow    | `baserow/baserow:2.4.1`           | No-code database / spreadsheet UI   | `https://baserow.yourdomain.com` |
-| PostgreSQL | `postgres:15.19-alpine3.24`       | Shared database backend             | Internal only                    |
-| Caddy      | `caddy:2.11.7-alpine`             | Reverse proxy + automatic TLS       | Handles 80/443                   |
+| Service      | Image                         | Purpose                                  | Default URL                      |
+|--------------|-------------------------------|------------------------------------------|----------------------------------|
+| n8n          | `n8nio/n8n:2.46.6`            | Workflow automation                      | `https://n8n.yourdomain.com`     |
+| task-runners | `n8nio/runners:2.46.6`        | Isolated external code/task execution    | Internal only (`:5679`)          |
+| Baserow      | `baserow/baserow:2.4.1`       | No-code database / spreadsheet UI        | `https://baserow.yourdomain.com` |
+| PostgreSQL   | `postgres:15.19-alpine3.24`   | Shared database backend                  | Internal only                    |
+| Caddy        | `caddy:2.11.7-alpine`         | Reverse proxy + automatic TLS            | Handles 80/443                   |
+| Redis *(opt)*| `redis:7.4.3-alpine`          | Caching, rate-limit/alert dedup, queues  | Internal only (`redis` profile)  |
 
-All four are version-pinned rather than `:latest` — bumping one is a deliberate edit to `docker-compose.yml`, so upgrades are reviewed, not silent. See [Updating Services](docs/updating-services.md).
+All images are version-pinned rather than `:latest` — bumping one is a deliberate edit to `docker-compose.yml`, so upgrades are reviewed, not silent. See [Updating Services](docs/updating-services.md).
 
 ## Prerequisites
 
@@ -105,6 +109,31 @@ make update
 
 Pulls latest images and redeploys. Always run a backup first.
 
+### Optional Redis Profile
+
+Redis is available under the `redis` Compose profile for caching, rate-limit/alert deduplication, and queue state:
+
+```bash
+docker compose --profile redis up -d
+```
+
+It runs on `backend-network` only, with AOF persistence (`redis_data` volume) and a `128mb` `allkeys-lru` memory cap.
+
+### Maintenance
+
+Run routine Docker cleanup (prunes dangling images and build cache older than 7 days, checks `/` disk usage and container status — never restarts containers):
+
+```bash
+make maintenance
+# or: bash scripts/maintenance.sh
+```
+
+For unattended weekly cleanup via `cron` (`crontab -e`), optionally posting the summary to Discord when `MAINTENANCE_DISCORD_WEBHOOK_URL` is set in `.env`:
+
+```cron
+0 4 * * 0 cd /path/to/self-hosted-automation-stack && bash scripts/maintenance.sh >> /var/log/stack-maintenance.log 2>&1
+```
+
 ## Development Mode
 
 Run locally without Caddy — services are exposed on direct ports:
@@ -143,7 +172,8 @@ See [docs/adr/](docs/adr/) for the reasoning behind the bigger architectural cho
 | `POSTGRES_DB`        | Default DB created at init                            | `automation`                  |
 | `N8N_DB_NAME`        | Database name for n8n                                 | `n8n`                         |
 | `BASEROW_DB_NAME`    | Database name for Baserow                             | `baserow`                     |
-| `N8N_ENCRYPTION_KEY` | Encrypts n8n credentials — never change after set     | *(openssl rand -hex 32)*      |
+| `N8N_ENCRYPTION_KEY`            | Encrypts n8n credentials — never change after set     | *(openssl rand -hex 32)*      |
+| `N8N_RUNNERS_AUTH_TOKEN`        | Shared secret between n8n and `task-runners`          | *(openssl rand -hex 32)*      |
 | `BASEROW_SECRET_KEY` | Django secret key for Baserow                         | *(openssl rand -hex 32)*      |
 | `BASEROW_SMTP_HOST`  | Baserow outbound SMTP hostname                        | `smtp.example.com`            |
 | `BASEROW_SMTP_PORT`  | Baserow SMTP port (STARTTLS)                          | `587`                         |
@@ -157,7 +187,8 @@ See [docs/adr/](docs/adr/) for the reasoning behind the bigger architectural cho
 | `N8N_SMTP_PORT`      | SMTP port                                             | `587`                         |
 | `N8N_SMTP_USER`      | SMTP username                                         | `user@example.com`            |
 | `N8N_SMTP_PASS`      | SMTP password                                         | *(your smtp password)*        |
-| `WEBHOOK_URL`        | Public URL for n8n webhooks                           | `https://n8n.example.com`     |
+| `N8N_WEBHOOK_URL`    | Public URL for n8n webhooks                           | `https://n8n.example.com`     |
+| `MAINTENANCE_DISCORD_WEBHOOK_URL` | *(Optional)* Discord webhook for `maintenance.sh` | *(webhook URL)*               |
 
 All variables are documented with comments in [`.env.example`](.env.example).
 
@@ -171,6 +202,7 @@ All variables are documented with comments in [`.env.example`](.env.example).
 | `scripts/backup-drill.sh`  | Full backup → destroy → restore → verify cycle (local or CI)         |
 | `scripts/wait-for-healthy.sh` | Polls services until Docker reports them healthy; tolerates transient blips instead of failing on the first one |
 | `scripts/update.sh`        | Pulls latest images, redeploys with `--remove-orphans`, prunes old   |
+| `scripts/maintenance.sh`   | Prunes dangling images/build cache, prints disk/container summary    |
 
 ## Documentation
 
