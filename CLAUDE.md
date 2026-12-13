@@ -18,11 +18,11 @@ Prefer `make <target>`: `setup` (first-run interactive, writes `.env`), `up`, `d
 
 ## Validation
 
-Before committing compose or script changes (mirrors CI):
+Before committing compose or script changes (mirrors CI). Never overwrite or delete `.env`: it holds the live `N8N_ENCRYPTION_KEY`.
 
 ```bash
-cp .env.example .env && docker compose config --quiet \
-  && docker compose -f docker-compose.yml -f docker-compose.dev.yml config --quiet; rm .env
+docker compose --env-file .env.example config --quiet \
+  && docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.dev.yml config --quiet
 shellcheck --severity=error scripts/setup.sh scripts/backup.sh scripts/update.sh scripts/restore.sh scripts/backup-drill.sh scripts/wait-for-healthy.sh
 ```
 
