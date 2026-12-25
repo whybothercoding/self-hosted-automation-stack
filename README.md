@@ -148,7 +148,7 @@ make dev
 
 ## Kubernetes
 
-Manifests for the same core stack (n8n, task runners, Baserow, PostgreSQL, Caddy) are in [`k8s/`](k8s/). PostgreSQL, n8n, the task runners and Caddy have run on a local kind cluster; Baserow has not yet been verified. The manifests are assembled by [`kustomization.yaml`](kustomization.yaml). It reuses the `Caddyfile` and Postgres init script. The memory limits add up to about 4.1 GiB, and a 2 GB cluster is not enough to boot Baserow.
+Manifests for the same core stack (n8n, task runners, Baserow, PostgreSQL, Caddy) are in [`k8s/`](k8s/). CI deploys the full stack to a kind cluster and checks both health endpoints. The manifests are assembled by [`kustomization.yaml`](kustomization.yaml). It reuses the `Caddyfile` and Postgres init script. The memory limits add up to about 4.1 GiB, and a 2 GB cluster is not enough to boot Baserow.
 
 ```bash
 kind create cluster          # or point kubectl at an existing cluster
