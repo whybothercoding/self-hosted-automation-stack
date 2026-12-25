@@ -1,0 +1,75 @@
+# Caddy as the edge proxy, running the same Caddyfile as compose.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: caddy-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy
+spec:
+  type: LoadBalancer # stays <pending> on kind; use port-forward there
+  selector:
+    app: caddy
+  ports:
+    - {name: http, port: 80}
+    - {name: https, port: 443}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caddy
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: caddy
+  template:
+    metadata:
+      labels:
+        app: caddy
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: caddy
+          image: caddy:2.11.7-alpine
+          envFrom:
+            - configMapRef:
+                name: stack-config
+          ports:
+            - containerPort: 80
+            - containerPort: 443
+          readinessProbe:
+            tcpSocket: {port: 443}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: 443}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [NET_BIND_SERVICE]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/caddy
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: caddyfile
+        - name: data
+          persistentVolumeClaim:
+            claimName: caddy-data

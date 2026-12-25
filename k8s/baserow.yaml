@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: baserow-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: baserow
+spec:
+  selector:
+    app: baserow
+  ports:
+    - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: baserow
+spec:
+  # Matches the rollout timeout in `make k8s-deploy`; the 600s default would fail
+  # the rollout inside the startup probe's budget.
+  progressDeadlineSeconds: 1200
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: baserow
+  template:
+    metadata:
+      labels:
+        app: baserow
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: baserow
+          image: baserow/baserow:2.4.1
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: POSTGRES_USER}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: stack-secrets, key: POSTGRES_PASSWORD}
+            - name: BASEROW_DB_NAME
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: BASEROW_DB_NAME}
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres/$(BASEROW_DB_NAME)
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: stack-secrets, key: BASEROW_SECRET_KEY}
+            - name: BASEROW_PUBLIC_URL
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: BASEROW_PUBLIC_URL}
+            # Lets the probes use Host: localhost whatever the public URL is; an
+            # unknown Host gets 404 "Site not found".
+            - name: BASEROW_EXTRA_PUBLIC_URLS
+              value: http://localhost
+          ports:
+            - containerPort: 80
+          # First boot runs migrations and template sync, hence the 15 minute
+          # startup budget.
+          startupProbe:
+            httpGet: &health
+              path: /api/_health/
+              port: 80
+              httpHeaders:
+                - {name: Host, value: localhost}
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet: *health
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 10
+          resources:
+            requests: {cpu: 200m, memory: 1Gi}
+            limits: {memory: 2Gi}
+          # No capability drop, for the same reason as in docker-compose.yml.
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /baserow/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: baserow-data

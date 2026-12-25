@@ -1,0 +1,37 @@
+# Kubernetes variant of the compose stack: `make k8s-deploy`. Lives at the repo
+# root so Caddyfile and postgres-init/ are reused, not copied.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: automation-stack
+
+resources:
+  - k8s/namespace.yaml
+  - k8s/postgres.yaml
+  - k8s/n8n.yaml
+  - k8s/baserow.yaml
+  - k8s/caddy.yaml
+
+configMapGenerator:
+  # Non-secret settings, the counterpart of .env. The *.localhost default makes
+  # Caddy issue certificates from its own internal CA; set a real DOMAIN (and
+  # the two URLs) for Let's Encrypt.
+  - name: stack-config
+    literals:
+      - DOMAIN=localhost
+      - N8N_SUBDOMAIN=n8n
+      - BASEROW_SUBDOMAIN=baserow
+      - LETSENCRYPT_EMAIL=admin@example.com
+      - N8N_WEBHOOK_URL=https://n8n.localhost
+      - BASEROW_PUBLIC_URL=https://baserow.localhost
+      - GENERIC_TIMEZONE=Europe/Athens
+      - POSTGRES_USER=automation
+      - POSTGRES_DB=automation
+      - N8N_DB_NAME=n8n
+      - BASEROW_DB_NAME=baserow
+  - name: postgres-init
+    files:
+      - postgres-init/init-app-databases.sh
+  - name: caddyfile
+    files:
+      - Caddyfile

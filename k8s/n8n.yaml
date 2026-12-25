@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: n8n-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: n8n
+spec:
+  selector:
+    app: n8n
+  ports:
+    - {name: http, port: 5678}
+    - {name: broker, port: 5679}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: n8n
+  template:
+    metadata:
+      labels:
+        app: n8n
+    spec:
+      # Required: a Service named n8n would otherwise inject N8N_PORT=tcp://...
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: n8n
+          image: n8nio/n8n:2.46.6
+          env:
+            - name: DB_TYPE
+              value: postgresdb
+            - name: DB_POSTGRESDB_HOST
+              value: postgres
+            - name: DB_POSTGRESDB_DATABASE
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: N8N_DB_NAME}
+            - name: DB_POSTGRESDB_USER
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: POSTGRES_USER}
+            - name: DB_POSTGRESDB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: stack-secrets, key: POSTGRES_PASSWORD}
+            - name: N8N_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef: {name: stack-secrets, key: N8N_ENCRYPTION_KEY}
+            - name: N8N_WEBHOOK_URL
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: N8N_WEBHOOK_URL}
+            - name: N8N_DEFAULT_BINARY_DATA_MODE
+              value: filesystem
+            - name: N8N_RUNNERS_MODE
+              value: external
+            - name: N8N_RUNNERS_BROKER_LISTEN_ADDRESS
+              value: 0.0.0.0
+            - name: N8N_RUNNERS_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef: {name: stack-secrets, key: N8N_RUNNERS_AUTH_TOKEN}
+            - name: N8N_RUNNERS_TASK_TIMEOUT
+              value: "300"
+            - name: GENERIC_TIMEZONE
+              valueFrom:
+                configMapKeyRef: {name: stack-config, key: GENERIC_TIMEZONE}
+          ports:
+            - containerPort: 5678
+            - containerPort: 5679
+          startupProbe:
+            httpGet: {path: /healthz, port: 5678}
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /healthz/readiness, port: 5678}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: 5678}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /home/node/.n8n
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: n8n-data
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-runners
+spec:
+  selector:
+    matchLabels:
+      app: task-runners
+  template:
+    metadata:
+      labels:
+        app: task-runners
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: task-runners
+          image: n8nio/runners:2.46.6
+          env:
+            - name: N8N_RUNNERS_TASK_BROKER_URI
+              value: http://n8n:5679
+            - name: N8N_RUNNERS_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef: {name: stack-secrets, key: N8N_RUNNERS_AUTH_TOKEN}
+            - name: N8N_RUNNERS_TASK_TIMEOUT
+              value: "300"
+          ports:
+            - containerPort: 5680 # launcher health check server
+          readinessProbe:
+            httpGet: {path: /healthz, port: 5680}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: 5680}
+            periodSeconds: 30
+            initialDelaySeconds: 30
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]

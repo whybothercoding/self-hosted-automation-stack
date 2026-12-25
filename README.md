@@ -146,6 +146,22 @@ make dev
 - n8n: [http://localhost:5678](http://localhost:5678)
 - Baserow: [http://localhost:8080](http://localhost:8080)
 
+## Kubernetes
+
+Manifests for the same core stack (n8n, task runners, Baserow, PostgreSQL, Caddy) are in [`k8s/`](k8s/). PostgreSQL, n8n, the task runners and Caddy have run on a local kind cluster; Baserow has not yet been verified. The manifests are assembled by [`kustomization.yaml`](kustomization.yaml). It reuses the `Caddyfile` and Postgres init script. The memory limits add up to about 4.1 GiB, and a 2 GB cluster is not enough to boot Baserow.
+
+```bash
+kind create cluster          # or point kubectl at an existing cluster
+make k8s-deploy              # creates the Secret on first run, waits for readiness
+make k8s-test                # both health endpoints, through Caddy
+```
+
+`make k8s-deploy` acts on the current `kubectl` context. The defaults serve `n8n.localhost` and `baserow.localhost` with certificates from Caddy's internal CA; for a real domain, edit the `stack-config` values in `kustomization.yaml`. Secrets are generated in the cluster and never written to the repo; back up `stack-secrets`, because n8n credentials cannot be decrypted without its `N8N_ENCRYPTION_KEY`.
+
+On a cluster with a real load balancer, the Caddy Service gets a public IP even with the `*.localhost` defaults, and anyone who sends that hostname to the IP reaches the apps. Set your domain and create the n8n and Baserow admin accounts immediately, or change the Service to `ClusterIP` for testing.
+
+Not covered, unlike the compose stack: SMTP, the Redis profile, backup/restore, and network isolation (there are no NetworkPolicies). Image tags are pinned in both places, and CI fails if they differ.
+
 ## Security & Reliability
 
 - **Network isolation** — `proxy-network` (Caddy + apps) and `backend-network` (apps + Postgres) are separate bridge networks; Postgres is unreachable from Caddy or the internet.

@@ -72,3 +72,35 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that Kubernetes and compose pin the same images
+        run: |
+          diff <(docker compose --env-file .env.example config --images | sort -u) \
+               <(kubectl kustomize . | sed -n 's/^ *image: //p' | sort -u)
+
+      # kind and kubectl ship with the GitHub runner image.
+      - name: Create kind cluster
+        run: kind create cluster --wait 3m
+
+      - name: Deploy and wait for readiness
+        run: make k8s-deploy
+
+      - name: Check health endpoints through Caddy
+        run: make k8s-test
+
+      - name: Dump pod status and logs on failure
+        if: failure()
+        run: |
+          kubectl -n automation-stack get pods,pvc
+          kubectl -n automation-stack describe pods
+          for w in statefulset/postgres deploy/n8n deploy/task-runners deploy/baserow deploy/caddy; do
+            echo "--- $w"; kubectl -n automation-stack logs "$w" --tail=100 || true
+          done
