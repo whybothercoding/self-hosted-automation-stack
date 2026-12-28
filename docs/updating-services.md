@@ -24,7 +24,7 @@ bash scripts/update.sh
 
 ## Version Pins
 
-`docker-compose.yml` pins all four images to specific versions rather than `:latest` — an update is a deliberate, reviewable change, not something that silently happens on the next `docker compose pull`.
+`docker-compose.yml` pins every image to a specific version rather than `:latest` — an update is a deliberate, reviewable change, not something that silently happens on the next `docker compose pull`.
 
 Nothing bumps the tags automatically, so check the releases of n8n, Baserow, Postgres and Caddy yourself. **Read the changelog before bumping.** For n8n specifically, check the breaking-changes guidance below before a major-version bump. The weekly Security Scan workflow scans whatever tags the compose file pins.
 

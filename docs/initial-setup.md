@@ -105,12 +105,13 @@ The script then:
 docker compose ps
 ```
 
-Expected: all four services showing `Up` (postgres will also show `healthy`):
+Expected: all five services showing `Up` (postgres will also show `healthy`):
 
 ```
 NAME       STATUS          PORTS
 postgres   Up (healthy)
 n8n        Up
+task-runners  Up
 baserow    Up
 caddy      Up              0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp
 ```

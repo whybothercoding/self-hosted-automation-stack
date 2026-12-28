@@ -7,7 +7,7 @@
 
 A production-ready Docker Compose stack running **n8n**, **Baserow**, and **PostgreSQL** behind **Caddy** with automatic HTTPS. Clone, configure, and deploy a self-hosted automation suite on any VPS in minutes — no manual SSL certificate management, no external dependencies.
 
-Every push boots the stack for real and checks the health endpoints (not just YAML syntax), the four pinned images are scanned weekly for CVEs, and the backup/restore path is proven weekly by actually destroying a volume, restoring it, and verifying the data survived. See [Security & Reliability](#security--reliability) below.
+Every push boots the stack for real and checks the health endpoints (not just YAML syntax), the pinned images are scanned weekly for CVEs, and the backup/restore path is proven weekly by actually destroying a volume, restoring it, and verifying the data survived. See [Security & Reliability](#security--reliability) below.
 
 ## Architecture
 
@@ -169,7 +169,7 @@ Not covered, unlike the compose stack: SMTP, the Redis profile, backup/restore, 
 - **Resource limits & log rotation** — every service has a memory ceiling and capped, rotated JSON logs, so a runaway execution or import can't take down the whole VPS or fill the disk.
 - **HSTS + standard security headers** on both Caddy virtual hosts.
 - **Pinned images** — no `:latest` tags; version bumps are deliberate, reviewable edits.
-- **Weekly Trivy scan** of all four pinned images for known CVEs, results in the repo's Security tab.
+- **Weekly Trivy scan** of the pinned images for known CVEs, results in the repo's Security tab.
 - **CI actually boots the stack** — `validate.yml`'s smoke-test job runs the real dev stack and checks both health endpoints externally, not just `docker compose config`.
 - **Backup/restore is proven, not just documented** — the weekly Backup Drill workflow writes a marker row, backs up, destroys the volume, restores from the tarball, and fails if the data isn't back.
 - **Third-party GitHub Actions pinned by commit SHA**, not by tag — a direct response to the `aquasecurity/trivy-action` supply-chain compromise (March 2026), where 75 of 76 version tags were force-pushed with malware. Tags are mutable; SHAs aren't.
