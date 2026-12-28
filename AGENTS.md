@@ -10,7 +10,7 @@ Prefer `make <target>` (see the `Makefile`). `make test` (boots dev stack, curls
 
 - **Don't use `docker compose up --wait`** for boot verification: it fails permanently on the first "unhealthy" transition, and Baserow's first-boot migration briefly reports unhealthy under CI contention. Use `scripts/wait-for-healthy.sh <service...>` (polls `docker inspect`, fails only on a genuine timeout); used by `validate.yml`, `backup-drill.yml`, `scripts/backup-drill.sh`, `make test`.
 - CI runs validate, weekly Trivy and a weekly backup drill (`scripts/backup-drill.sh`, shared with `make backup-test`). No Dependabot: bump image tags and Action SHAs by hand.
-- **Third-party GitHub Actions are pinned by commit SHA, not tag** (tags are mutable; `aquasecurity/trivy-action` had 75 of 76 tags force-pushed with malware in March 2026). Re-resolve the current SHA when adding one; don't copy an old one.
+- **Third-party GitHub Actions are pinned by commit SHA, not tag** (tags are mutable). Re-resolve the current SHA when adding one; don't copy an old one.
 - **Container hardening:** every service has `no-new-privileges`; Caddy/n8n/task-runners/Postgres/Redis have `cap_drop: [ALL]` plus only the caps each needs. **Baserow is deliberately not capability-dropped** (its all-in-one supervisor's root requirements are unconfirmed): don't add `cap_drop` there without verifying on a live container (`docs/troubleshooting.md` § Container Won't Start After a Capability Change).
 - `docs/adr/` holds architecture decision records: add one for a similarly consequential choice, not for routine changes.
 
